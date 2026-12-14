@@ -92,7 +92,8 @@ def retire_risk(conn, keyring, actor, readable_id, reason):
     risk = get_risk(conn, readable_id)
     reason = check_text(reason, "Reason", MAX_NOTE)
     with transaction(conn):
-        conn.execute("UPDATE risks SET retired = 1 WHERE id = ?", (risk["id"],))
+        if conn.execute("UPDATE risks SET retired = 1 WHERE id = ? AND retired = 0", (risk["id"],)).rowcount != 1:
+            raise ValidationError("That risk is already retired.")
         audit_log.record(conn, keyring, actor["id"], "risk.retired", "risk", risk["id"],
                          {"readable_id": readable_id, "reason": reason})
 

@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from . import audit_log, ids, permissions
 from .controls import MAX_DESCRIPTION, MAX_NOTE, check_text, get_control
-from .db import new_uuid, parse_day, today, transaction, utc_now_text
+from .db import TIMEZONE_GRACE, new_uuid, parse_day, today, transaction, utc_now_text
 from .errors import NotFound, PermissionDenied, ValidationError
 
 MAX_LENGTH = timedelta(days=365)
@@ -33,9 +33,9 @@ def request_exception(conn, keyring, actor, control_readable_id, scope_note, jus
         expiry = parse_day((expires_on or "").strip())
     except ValueError:
         raise ValidationError("Enter an expiry date (YYYY-MM-DD).")
-    if expiry <= today():
+    if expiry < today():
         raise ValidationError("The expiry date must be in the future.")
-    if expiry > today() + MAX_LENGTH:
+    if expiry > today() + MAX_LENGTH + TIMEZONE_GRACE:
         raise ValidationError("Exceptions can last at most 12 months.")
 
     exception_id = new_uuid()
@@ -85,6 +85,8 @@ def decide(conn, keyring, actor, readable_id, approve, note):
         raise PermissionDenied()
     if exception["status"] != "requested":
         raise ValidationError("This exception has already been decided.")
+    if approve and get_control(conn, exception["control_readable_id"])["retired"]:
+        raise ValidationError("The control has been retired, so this request can only be rejected.")
     note = check_text(note, "Decision note", MAX_NOTE)
     new_status = "approved" if approve else "rejected"
     with transaction(conn):

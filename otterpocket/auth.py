@@ -13,6 +13,7 @@ callback and keep using start_session() / load_session().
 
 import hashlib
 import logging
+import re
 import secrets
 from datetime import timedelta
 
@@ -47,10 +48,11 @@ class LoginError(Exception):
 def create_user(conn, keyring, actor_id, username, display_name, role, password):
     username = (username or "").strip().lower()
     display_name = (display_name or "").strip()
-    if not username or not username.replace(".", "").replace("_", "").replace("-", "").isalnum() or len(username) > 40:
-        raise ValidationError("Username must be 1-40 letters, digits, dots, dashes or underscores.")
-    if not display_name or len(display_name) > 80:
-        raise ValidationError("Display name must be 1-80 characters.")
+    # ASCII only, so nobody can register a look-alike such as "аlice" with a Cyrillic "а".
+    if not re.fullmatch(r"[a-z0-9._-]{1,40}", username):
+        raise ValidationError("Username must be 1-40 plain letters (a-z), digits, dots, dashes or underscores.")
+    from .controls import check_text
+    display_name = check_text(display_name, "Display name", 80)
     if role not in ROLES:
         raise ValidationError("Unknown role.")
     problems = passwords.password_problems(password)
@@ -94,6 +96,13 @@ def update_user(conn, keyring, actor_id, user_id, role, can_download_evidence, a
             raise ValidationError("No such user.")
         conn.execute("UPDATE users SET role = ?, can_download_evidence = ?, active = ? WHERE id = ?",
                      (role, int(bool(can_download_evidence)), int(bool(active)), user_id))
+        # Checked inside the transaction (which holds the write lock), so two
+        # admins demoting each other at the same moment can't both succeed.
+        was_active_admin = before["role"] == "admin" and before["active"]
+        still_admin = role == "admin" and active
+        remaining = conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1").fetchone()[0]
+        if was_active_admin and not still_admin and remaining == 0:
+            raise ValidationError("There must always be at least one active admin.")
         if not active or role != before["role"]:
             # A role change or deactivation takes effect immediately.
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

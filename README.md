@@ -82,7 +82,7 @@ All demo users have the password **`otters-hold-hands-2026`**. The first time ea
 python -m pytest
 ```
 
-There are about 280 tests: one file per module, plus `tests/test_owasp.py`, which has named tests for each OWASP Top 10 (2021) category, and `tests/test_review_fixes.py`, which re-runs every attack from the independent security review. [SECURITY.md](SECURITY.md) maps each category to the code that defends against it.
+There are about 330 tests: one file per module, plus `tests/test_owasp.py`, which has named tests for each OWASP Top 10 (2021) category. `tests/test_review_fixes.py` and `tests/test_review2_fixes.py` re-run every attack from the two independent security reviews, and `tests/test_edge_cases.py` covers Unicode, date and time-zone edge cases. [SECURITY.md](SECURITY.md) maps each category to the code that defends against it.
 
 ## How it works (for non-developers)
 

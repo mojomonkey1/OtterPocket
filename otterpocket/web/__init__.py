@@ -20,7 +20,7 @@ from pathlib import Path
 from flask import Flask, abort, g, redirect, render_template, request, url_for
 
 from .. import audit_log, controls, keys, permissions
-from ..db import connect, create_schema, schema_exists
+from ..db import connect, create_schema, schema_exists, upgrade_schema
 from ..errors import NotFound, PermissionDenied
 from ..evidence import MAX_FILE_BYTES
 
@@ -71,6 +71,7 @@ def create_app(data_dir, secure_cookies=True, testing=False):
     conn = connect(app.config["DATABASE"])
     if not schema_exists(conn):
         create_schema(conn)
+    upgrade_schema(conn)
     conn.close()
 
     _register_request_hooks(app)
@@ -107,7 +108,8 @@ def _register_request_hooks(app):
         if request.method in ("GET", "HEAD", "OPTIONS"):
             return
         sent = request.form.get("csrf_token", "")
-        if not sent or not hmac.compare_digest(sent, csrf_token()):
+        # Compare bytes: compare_digest raises an error on non-ASCII text.
+        if not sent or not hmac.compare_digest(sent.encode(), csrf_token().encode()):
             if g.user:
                 audit_log.record_now(g.db, g.keyring, g.user["id"], "security.csrf_rejected", "request",
                                      request.path[:200])

@@ -20,12 +20,14 @@ import hashlib
 import hmac
 import json
 import os
+import logging
 import tempfile
 from pathlib import Path
 
 from .db import utc_now_text
 
-GENESIS_HASH = "0" * 64  # the "previous hash" of the very first entry
+GENESIS_HASH = "0" * 64
+log = logging.getLogger("otterpocket")  # the "previous hash" of the very first entry
 
 
 def _entry_hash(audit_key, prev_hash, at, actor_id, action, entity_type, entity_id, details_json):
@@ -71,6 +73,10 @@ def verify_chain(conn, keyring):
     expected_prev = GENESIS_HASH
     checked = 0
     for row in conn.execute("SELECT * FROM audit_log ORDER BY seq"):
+        # Entry numbers must run 1, 2, 3... with no gaps. A gap means entries
+        # were removed, even if the hashes around it were rebuilt.
+        if row["seq"] != checked + 1:
+            return False, checked, row["seq"]
         recomputed = _entry_hash(keyring.audit_key, row["prev_hash"], row["at"], row["actor_id"],
                                  row["action"], row["entity_type"], row["entity_id"], row["details"])
         if row["prev_hash"] != expected_prev or not hmac.compare_digest(recomputed, row["entry_hash"]):
@@ -111,17 +117,29 @@ def _checkpoint_mac(audit_key, seq, entry_hash):
 
 
 def write_checkpoint(conn, keyring, path):
-    """Save the newest entry's number and hash, signed, to a file outside the database."""
+    """Move the signed checkpoint forward to the newest entry.
+
+    It only moves forward if the CURRENT checkpoint still checks out (valid
+    signature, and the entry it points to is still in the log, unchanged).
+    Otherwise someone could delete the newest entries and the very next audit
+    event would quietly "bless" the shortened log. If the check fails, the
+    checkpoint is left where it is, so Verify integrity keeps reporting the
+    problem, and the failure is logged.
+    """
+    path = Path(path)
     last = conn.execute("SELECT seq, entry_hash FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()
     if last is None:
         return
-    path = Path(path)
     if path.exists():
-        try:
-            if json.loads(path.read_text())["seq"] >= last["seq"]:
-                return  # never move the checkpoint backwards
-        except (ValueError, KeyError):
-            pass
+        ok, message = verify_checkpoint(conn, keyring, path)
+        if not ok:
+            log.critical("Audit checkpoint NOT advanced: %s", message)
+            return
+        if json.loads(path.read_text())["seq"] >= last["seq"]:
+            return  # already up to date (another request got there first)
+    elif last["seq"] != 1 and _has_earlier_checkpoint_marker(path):
+        log.critical("Audit checkpoint file is missing; NOT recreating it.")
+        return
     data = {"seq": last["seq"], "entry_hash": last["entry_hash"],
             "mac": _checkpoint_mac(keyring.audit_key, last["seq"], last["entry_hash"])}
     # Write to a uniquely named temp file, then swap it in. The swap is atomic,
@@ -131,6 +149,17 @@ def write_checkpoint(conn, keyring, path):
     with os.fdopen(fd, "w") as f:
         f.write(json.dumps(data))
     os.replace(temporary, path)
+    _marker(path).touch(exist_ok=True)
+
+
+def _marker(path):
+    # Records that a checkpoint has existed, so deleting the checkpoint file
+    # doesn't simply cause a fresh one to be created over a tampered log.
+    return Path(path).with_name(Path(path).name + ".started")
+
+
+def _has_earlier_checkpoint_marker(path):
+    return _marker(path).exists()
 
 
 def verify_checkpoint(conn, keyring, path):

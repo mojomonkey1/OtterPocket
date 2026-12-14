@@ -34,7 +34,8 @@ def control_list():
     framework_id = request.args.get("framework") or None
     scope = request.args.get("scope") or None
     rows = controls.list_controls(g.db, include_retired=include_retired, framework_id=framework_id, scope=scope)
-    items = [{"control": c, "status": controls.status(g.db, c)} for c in rows]
+    statuses = controls.all_statuses(g.db)
+    items = [{"control": c, "status": statuses[c["id"]]} for c in rows]
     return render_template("controls_list.html", items=items, frameworks=frameworks.list_frameworks(g.db),
                            framework_id=framework_id, scope=scope, include_retired=include_retired)
 
@@ -218,8 +219,9 @@ def evidence_retire(readable_id):
 @login_required
 def framework_list():
     rows = []
+    statuses = controls.all_statuses(g.db)  # once for the whole page
     for framework in frameworks.list_frameworks(g.db):
-        coverage = reports.framework_coverage(g.db, framework["id"])
+        coverage = reports.framework_coverage(g.db, framework["id"], statuses)
         rows.append({"framework": framework, "coverage": coverage})
     return render_template("frameworks_list.html", rows=rows)
 
