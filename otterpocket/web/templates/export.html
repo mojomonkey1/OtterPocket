@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf with context %}
+{% block title %}Export{% endblock %}
+{% block content %}
+<h1>Auditor export</h1>
+<div class="card">
+<p>Download a zip of every active control mapped to a framework, with its current evidence files and a <code>manifest.csv</code> of their SHA-256 hashes. The auditor can recompute each hash to prove nothing changed after export.</p>
+<form method="post">{{ csrf() }}
+  <label>Framework <select name="framework">{% for f in frameworks %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></label>
+  <button>Download export</button>
+</form>
+<p class="muted">Exports are recorded in the audit log.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+2026-12-01T15:02:11Z kelp-gateway INFO request_id=8f1c route=hr-policy-qa model=kelp-v3 human_review=required reviewer=REDACTED decision=approved
+2026-12-01T15:07:43Z kelp-gateway INFO request_id=8f20 route=customer-email-draft model=kelp-v3 human_review=required reviewer=REDACTED decision=edited
+2026-12-01T15:11:02Z kelp-gateway WARN request_id=8f2a route=hiring-screen model=kelp-v3 blocked=true reason="use case not approved (EU AI Act high-risk: employment)"
+2026-12-01T15:20:19Z kelp-gateway INFO request_id=8f31 route=hr-policy-qa model=kelp-v3 human_review=required reviewer=REDACTED decision=approved

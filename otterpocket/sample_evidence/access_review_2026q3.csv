@@ -1,0 +1,6 @@
+user_id,role,manager_decision,reviewed_on,notes
+EMP-1042,Engineer,keep,2026-07-28,
+EMP-1077,Engineer,remove,2026-07-28,Moved to Sales; prod access revoked
+EMP-1101,Support,keep,2026-07-29,
+EMP-1130,Contractor,remove,2026-07-29,Contract ended
+EMP-1188,Data Analyst,keep,2026-07-30,

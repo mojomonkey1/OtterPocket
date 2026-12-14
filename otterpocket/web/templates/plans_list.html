@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Plans{% endblock %}
+{% block content %}
+<h1>Mitigation plans</h1>
+<table><tr><th>Plan</th><th>For</th><th>Owner</th><th>Due</th><th>Status</th></tr>
+{% for p in plans %}<tr class="{{ 'overdue' if p.overdue }}"><td><a href="{{ url_for('risk.plan_detail', readable_id=p.readable_id) }}">{{ p.readable_id }}</a> {{ p.title }}</td>
+  <td>{% if p.risk_readable_id %}<a href="{{ url_for('risk.risk_detail', readable_id=p.risk_readable_id) }}">{{ p.risk_readable_id }}</a>{% else %}<a href="{{ url_for('library.control_detail', readable_id=p.control_readable_id) }}">{{ p.control_readable_id }}</a>{% endif %}</td>
+  <td>{{ p.owner_name }}</td><td>{{ p.due_date }}{% if p.overdue %} <span class="badge bad">Overdue</span>{% endif %}</td><td>{{ p.status.replace('_', ' ') }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No plans.</td></tr>{% endfor %}
+</table>
+{% endblock %}

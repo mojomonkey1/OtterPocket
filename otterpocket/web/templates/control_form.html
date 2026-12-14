@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% set admin = can.can_manage_library(current_user) %}
+{% block title %}{{ control.readable_id if control else "New control" }}{% endblock %}
+{% block content %}
+<h1>{{ "Edit " ~ control.readable_id if control else "New control" }}</h1>
+{% if control %}<p class="muted">Saving creates version {{ control.current_version + 1 }}. Earlier versions are kept, and evidence remembers which version it was uploaded against.</p>{% endif %}
+{{ error_box(error) }}
+<form method="post" class="card">
+  {{ csrf() }}
+  {% if not control %}
+  <fieldset><legend>Scope</legend>
+    <label class="check"><input type="radio" name="scope" value="org" {{ 'checked' if form.get('scope', 'org') == 'org' }}> Organizational control (baseline for the whole company)</label>
+    <label class="check"><input type="radio" name="scope" value="asset" {{ 'checked' if form.get('scope') == 'asset' }}> Specific to a tool, app or product:</label>
+    <select name="asset_id"><option value="">Choose…</option>
+      {% for a in assets %}<option value="{{ a.id }}" {{ 'selected' if form.get('asset_id') == a.id }}>{{ a.code }}: {{ a.name }}</option>{% endfor %}</select>
+  </fieldset>
+  {% endif %}
+  <label>Title <input name="title" required maxlength="200" value="{{ form.get('title', control.title if control else '') }}"></label>
+  <label>Description (what the control does and how it's performed)
+    <textarea name="description" required maxlength="5000" rows="5">{{ form.get('description', control.description if control else '') }}</textarea></label>
+  {% if admin %}
+  <label>Evidence needed
+    <select name="frequency_days">{% set current_freq = form.get('frequency_days', control.collection_frequency_days if control else 90)|int %}
+      {% for days, label in frequencies.items() %}<option value="{{ days }}" {{ 'selected' if days == current_freq }}>{{ label }}</option>{% endfor %}
+    </select></label>
+  {% else %}
+  <p>Evidence needed: <strong>{{ frequencies[control.collection_frequency_days] }}</strong> <span class="muted">(only GRC admins change this)</span></p>
+  {% endif %}
+  {% if admin %}
+  <label>Owner
+    <select name="owner_id" required>{% set current_owner = form.get('owner_id', control.owner_id if control else '') %}
+      <option value="">Choose…</option>
+      {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if u.id == current_owner }}>{{ u.display_name }} ({{ u.role }})</option>{% endfor %}
+    </select></label>
+  <fieldset><legend>Framework mappings</legend>
+    <p class="muted">Map to NIST 800-53 once and the control counts automatically for FedRAMP Moderate, FedRAMP High and IL5 wherever those baselines include it.</p>
+    {% for group in requirements|groupby('framework_name') %}
+    <details {{ 'open' if group.list|selectattr('id', 'in', selected)|list }}><summary>{{ group.grouper }}</summary>
+      <div class="checks">{% for r in group.list %}
+        <label class="check"><input type="checkbox" name="requirements" value="{{ r.id }}" {{ 'checked' if r.id in selected }}> <strong>{{ r.ref }}</strong> {{ r.title }}</label>
+      {% endfor %}</div>
+    </details>{% endfor %}
+  </fieldset>
+  {% else %}
+  <p class="muted">Only GRC admins change frequency, owners and framework mappings.</p>
+  {% endif %}
+  {% if control %}<label>Change note (why are you changing this?) <input name="change_note" required maxlength="1000" value="{{ form.get('change_note', '') }}"></label>{% endif %}
+  <button>{{ "Save new version" if control else "Create control" }}</button>
+</form>
+{% endblock %}

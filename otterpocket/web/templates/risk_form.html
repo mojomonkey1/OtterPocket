@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}{{ risk.readable_id if risk else "New risk" }}{% endblock %}
+{% block content %}
+<h1>{{ "Edit " ~ risk.readable_id if risk else "New risk" }}</h1>
+{{ error_box(error) }}
+<form method="post" class="card">{{ csrf() }}
+  <label>Title <input name="title" required maxlength="200" value="{{ form.get('title', '') }}"></label>
+  <label>Description <textarea name="description" required maxlength="5000" rows="4">{{ form.get('description', '') }}</textarea></label>
+  <div class="row">
+  {% for field in ["likelihood", "impact"] %}
+  <label>{{ field|capitalize }} (1-5)
+    <select name="{{ field }}">{% for n in range(1, 6) %}<option value="{{ n }}" {{ 'selected' if form.get(field, 3)|int == n }}>{{ n }}</option>{% endfor %}</select></label>
+  {% endfor %}
+  </div>
+  {% if can.can_manage_library(current_user) %}
+  <label>Owner <select name="owner_id" required><option value="">Choose…</option>
+    {% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if form.get('owner_id') == u.id }}>{{ u.display_name }} ({{ u.role }})</option>{% endfor %}</select></label>
+  {% endif %}
+  <button>Save</button>
+</form>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, badge with context %}
+{% block title %}Program{% endblock %}
+{% block content %}
+<h1>Program view</h1>
+
+{% if integrity %}
+<section class="card {{ 'good' if integrity.ok else 'alarm' }}">
+  {% if integrity.ok %}
+    <h2>✅ Integrity verified</h2>
+    <p>{{ integrity.entries_checked }} audit-log entries form an unbroken, correctly signed chain, and all {{ integrity.files_checked }} evidence files match their recorded SHA-256 hashes.</p>
+  {% else %}
+    <h2>🚨 Integrity check failed</h2>
+    {% if not integrity.chain_ok %}<p>The audit-log chain breaks at entry #{{ integrity.first_bad }}. Something before or at that entry was altered, removed or inserted.</p>{% endif %}
+    {% for p in integrity.problems %}<p>{{ p }}</p>{% endfor %}
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" action="{{ url_for('admin.verify') }}">{{ csrf() }}<button>🔍 Verify integrity</button>
+<span class="muted">Re-checks every audit-log hash and every evidence file.</span></form>
+
+<div class="grid">
+<section class="card wide">
+  <h2>Framework coverage</h2>
+  <p class="muted">A requirement counts as covered when a control maps to it and has current evidence or an active exception.</p>
+  <table><tr><th>Framework</th><th>Covered</th><th>Mapped</th><th>Requirements</th><th></th></tr>
+  {% for c in summary.coverage %}<tr>
+    <td><a href="{{ url_for('library.framework_detail', framework_id=c.framework.id) }}">{{ c.framework.name }}</a></td>
+    <td>{{ c.covered }}</td><td>{{ c.mapped }}</td><td>{{ c.total }}</td>
+    <td><div class="bar"><div class="fill fill-{{ (c.percent // 10) * 10 }}"></div></div> {{ c.percent }}%</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="card">
+  <h2>Controls ({{ summary.control_count }})</h2>
+  <table>{% for label, count in summary.status_counts|dictsort %}<tr><td>{{ badge(label) }}</td><td>{{ count }}</td></tr>{% endfor %}</table>
+</section>
+
+<section class="card">
+  <h2>Overdue plans</h2>
+  {% if not summary.overdue_plans %}<p class="muted">None.</p>{% endif %}
+  {% for p in summary.overdue_plans %}<p class="overdue"><a href="{{ url_for('risk.plan_detail', readable_id=p.readable_id) }}">{{ p.readable_id }}</a> {{ p.title }}: due {{ p.due_date }}, owner {{ p.owner_name }}</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Expired exceptions</h2>
+  {% if not summary.expired_exceptions %}<p class="muted">None.</p>{% endif %}
+  {% for x in summary.expired_exceptions %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> on <a href="{{ url_for('library.control_detail', readable_id=x.control_readable_id) }}">{{ x.control_readable_id }}</a>, expired {{ x.expires_on }}</p>{% endfor %}
+</section>
+
+<section class="card">
+  <h2>Exceptions awaiting decision</h2>
+  {% if not summary.pending_exceptions %}<p class="muted">None.</p>{% endif %}
+  {% for x in summary.pending_exceptions %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> on {{ x.control_readable_id }}, requested by {{ x.requested_by_name }}</p>{% endfor %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Exceptions{% endblock %}
+{% block content %}
+<h1>Exceptions</h1>
+<p class="muted">Request an exception from a control's page. Every exception expires (12 months at most) and must be approved by a GRC admin who didn't request it.</p>
+<table><tr><th>ID</th><th>Control</th><th>Status</th><th>Expires</th><th>Requested by</th><th>Decided by</th></tr>
+{% for x in exceptions %}<tr><td><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a></td>
+  <td><a href="{{ url_for('library.control_detail', readable_id=x.control_readable_id) }}">{{ x.control_readable_id }}</a></td>
+  <td>{% if x.expired %}<span class="badge bad">Expired</span>{% elif x.status == "approved" %}<span class="badge info">Approved</span>{% elif x.status == "rejected" %}<span class="badge muted">Rejected</span>{% else %}<span class="badge warn">Awaiting decision</span>{% endif %}</td>
+  <td>{{ x.expires_on }}</td><td>{{ x.requested_by_name }}</td><td>{{ x.decided_by_name or "—" }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No exceptions.</td></tr>{% endfor %}
+</table>
+{% endblock %}

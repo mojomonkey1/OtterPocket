@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt pip-audit bandit
+      - name: Tests (including OWASP Top 10 suite)
+        run: python -m pytest
+      - name: Known-vulnerability scan of dependencies (OWASP A06)
+        run: pip-audit -r requirements.txt
+      - name: Static security analysis
+        run: bandit -r otterpocket -ll

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Frameworks{% endblock %}
+{% block content %}
+<h1>Frameworks</h1>
+<p class="muted">Baselines (FedRAMP, IL5) inherit from the NIST 800-53 catalog: map a control to a NIST requirement and it counts toward every baseline that includes it.
+The starter catalog is a <strong>sample</strong> of real requirements; import official catalogs for production use.</p>
+<table><tr><th>Framework</th><th>Type</th><th>Requirements</th><th>Mapped</th><th>Covered</th></tr>
+{% for row in rows %}<tr>
+  <td><a href="{{ url_for('library.framework_detail', framework_id=row.framework.id) }}">{{ row.framework.name }}</a></td>
+  <td>{{ {"catalog": "Catalog", "baseline": "Baseline (inherits from NIST 800-53)", "standalone": "Standalone"}[row.framework.kind] }}</td>
+  <td>{{ row.coverage.total }}</td><td>{{ row.coverage.mapped }}</td><td>{{ row.coverage.covered }} ({{ row.coverage.percent }}%)</td></tr>{% endfor %}
+</table>
+{% endblock %}

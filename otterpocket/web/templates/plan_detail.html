@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box, when with context %}
+{% block title %}{{ plan.readable_id }}{% endblock %}
+{% block content %}
+<div class="heading-row"><h1><span class="id">{{ plan.readable_id }}</span> {{ plan.title }}</h1>
+{% if plan.overdue %}<span class="badge bad">Overdue</span>{% endif %}</div>
+<p class="meta">For {% if plan.risk_readable_id %}risk <a href="{{ url_for('risk.risk_detail', readable_id=plan.risk_readable_id) }}">{{ plan.risk_readable_id }}</a>{% else %}control <a href="{{ url_for('library.control_detail', readable_id=plan.control_readable_id) }}">{{ plan.control_readable_id }}</a>{% endif %}
+ · Owner <strong>{{ plan.owner_name }}</strong> · Due <strong>{{ plan.due_date }}</strong> · {{ statuses[plan.status] }}</p>
+<section class="card"><p class="pre">{{ plan.description }}</p></section>
+{{ error_box(error) }}
+<div class="grid">
+{% if can.can_update_plan_status(current_user, plan.owner_id) %}
+<form method="post" class="card">{{ csrf() }}<h2>Update status</h2>
+  <label>Status <select name="status">{% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if key == plan.status }}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Note <input name="note" required maxlength="1000"></label>
+  <button>Update</button></form>
+{% endif %}
+{% if can.can_change_plan_due_date(current_user) %}
+<form method="post" class="card">{{ csrf() }}<h2>Change due date</h2>
+  <input type="hidden" name="action" value="due_date">
+  <label>New due date <input type="date" name="due_date" required></label>
+  <label>Reason <input name="note" required maxlength="1000"></label>
+  <button class="secondary">Change due date</button></form>
+{% endif %}
+</div>
+{% if history %}<section class="card"><h2>History</h2><table>
+{% for h in history %}<tr><td>{{ when(h.at) }}</td><td>{{ h.actor_name or "system" }}</td><td>{{ h.action }}</td><td><code class="wrap">{{ h.details }}</code></td></tr>{% endfor %}
+</table></section>{% endif %}
+{% endblock %}

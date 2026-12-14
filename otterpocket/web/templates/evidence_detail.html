@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, badge, day, when with context %}
+{% block title %}{{ item.readable_id }}{% endblock %}
+{% block content %}
+<div class="heading-row"><h1><span class="id">{{ item.readable_id }}</span> {{ item.title }}</h1>
+<div>{% if item.retired %}{{ badge("Retired") }}{% elif item.superseded_by %}<span class="badge muted">Replaced</span>{% elif stale %}{{ badge("Evidence stale") }}{% else %}{{ badge("Evidence current") }}{% endif %}</div></div>
+
+<p class="meta">Supports <a href="{{ url_for('library.control_detail', readable_id=control.readable_id) }}"><strong>{{ control.readable_id }}</strong> {{ control.title }}</a>
+ (uploaded against v{{ item.control_version }}{% if item.control_version != control.current_version %}; control is now v{{ control.current_version }}{% endif %})</p>
+
+{% if item.superseded_by %}<p class="flash">Replaced by <a href="{{ url_for('library.evidence_detail', readable_id=item.superseded_by) }}">{{ item.superseded_by }}</a>.</p>{% endif %}
+{% if item.supersedes %}<p class="flash">This replaces <a href="{{ url_for('library.evidence_detail', readable_id=item.supersedes) }}">{{ item.supersedes }}</a>.</p>{% endif %}
+{% if item.retired %}<p class="flash error">Retired {{ when(item.retired_at) }}: {{ item.retired_reason }}</p>{% endif %}
+
+<section class="card">
+<table class="kv">
+  <tr><th>Description</th><td class="pre">{{ item.description or "—" }}</td></tr>
+  <tr><th>Source system</th><td>{{ item.source_system }}</td></tr>
+  <tr><th>Link or query</th><td>{% if is_link %}<a href="{{ item.source_reference }}" rel="noopener noreferrer nofollow" target="_blank">{{ item.source_reference }}</a>{% else %}<code class="wrap">{{ item.source_reference or "—" }}</code>{% endif %}</td></tr>
+  <tr><th>Collected</th><td>{{ day(item.collected_at) }}</td></tr>
+  <tr><th>Uploaded</th><td>{{ when(item.uploaded_at) }} by {{ item.collected_by_name }}</td></tr>
+  <tr><th>File</th><td>{{ item.original_filename }} ({{ item.file_type|upper }}, {{ "{:,}".format(item.size_bytes) }} bytes)</td></tr>
+  <tr><th>SHA-256</th><td><code class="wrap">{{ item.sha256 }}</code></td></tr>
+  <tr><th>Personal data review</th><td>✅ Uploader confirmed the file was reviewed and redacted</td></tr>
+  <tr><th>Storage</th><td>Encrypted (AES-256-GCM, its own key); hash checked on every read</td></tr>
+</table>
+</section>
+
+{% if can_download %}
+  <div class="actions"><a class="button" href="{{ url_for('library.evidence_download', readable_id=item.readable_id) }}">Download</a>
+  <span class="muted">Downloads are logged.</span></div>
+  {% if previewable %}<section class="card"><img class="preview" src="{{ url_for('library.evidence_preview', readable_id=item.readable_id) }}" alt="Preview of {{ item.title }}"></section>{% endif %}
+{% else %}
+  <p class="muted">You can see this evidence's details, but opening the file needs a download grant from a GRC admin.</p>
+{% endif %}
+
+{% if can.can_retire_evidence(current_user, control.owner_id) and not item.retired %}
+<details class="card danger"><summary>Retire this evidence</summary>
+  <form method="post" action="{{ url_for('library.evidence_retire', readable_id=item.readable_id) }}">{{ csrf() }}
+    <label>Reason <input name="reason" required maxlength="1000"></label>
+    <button class="danger">Retire (kept in history, never deleted)</button></form>
+</details>{% endif %}
+{% endblock %}

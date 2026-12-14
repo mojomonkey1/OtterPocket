@@ -1,0 +1,8 @@
+Otterly Secure Inc. : Monthly vulnerability scan summary (SAMPLE, fictional)
+Scan window: 2026-11-25 to 2026-11-27
+Assets scanned: 412 (100% of in-scope inventory)
+
+Severity   Open at start   Fixed   Open now   SLA
+Critical   2               2       0          15 days  (met)
+High       14              12      2          30 days  (on track, due 2026-12-20)
+Medium     61              40      21         90 days

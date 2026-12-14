@@ -1,0 +1,11 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro badge(label) %}<span class="badge {{ status_class(label) }}">{{ label }}</span>{% endmacro %}
+
+{% macro error_box(error) %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
+
+{% macro day(text) %}{{ (text or '')[:10] }}{% endmacro %}
+
+{% macro when(text) %}{% if text %}{{ text[:10] }} {{ text[11:16] }} UTC{% endif %}{% endmacro %}
+
+{% macro empty(rows, message) %}{% if not rows %}<p class="muted">{{ message }}</p>{% endif %}{% endmacro %}

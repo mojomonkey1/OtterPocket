@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Set up MFA{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Set up multi-factor authentication</h1>
+  <p>OtterPocket requires an authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator…).</p>
+  <ol>
+    <li>In your app, choose <strong>Add account</strong> → <strong>Enter a setup key</strong>.</li>
+    <li>Account name: <code>OtterPocket</code>. Key: <code class="secret">{{ secret }}</code> (time-based).</li>
+    <li>Enter the 6-digit code it shows below.</li>
+  </ol>
+  <details><summary>Setup link (for apps that accept otpauth links)</summary><code class="wrap">{{ uri }}</code></details>
+  {{ error_box(error) }}
+  <form method="post">
+    {{ csrf() }}
+    <label>Code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+    <button>Finish setup</button>
+  </form>
+</div>
+{% endblock %}

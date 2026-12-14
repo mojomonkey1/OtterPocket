@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "_macros.html" import when with context %}
+{% block title %}{{ control.readable_id }} v{{ this.version }}{% endblock %}
+{% block content %}
+<h1><a href="{{ url_for('library.control_detail', readable_id=control.readable_id) }}">{{ control.readable_id }}</a> · version {{ this.version }}</h1>
+<p class="meta">Saved {{ when(this.changed_at) }} by {{ this.changed_by_name }}. Note: “{{ this.change_note }}”</p>
+<table class="compare">
+<tr><th></th><th>{% if previous %}v{{ previous.version }}{% endif %}</th><th>v{{ this.version }}</th></tr>
+{% for label, field in [("Title", "title"), ("Description", "description"), ("Owner", "owner_name"), ("Frequency (days)", "collection_frequency_days"), ("Mappings", "requirement_ids_json")] %}
+<tr class="{{ 'changed' if previous and previous[field] != this[field] }}"><th>{{ label }}</th>
+  {% if field == "requirement_ids_json" %}
+  <td>{{ previous[field]|mapping_list if previous else "" }}</td><td>{{ this[field]|mapping_list }}</td>
+  {% else %}
+  <td class="pre">{{ previous[field] if previous else "" }}</td><td class="pre">{{ this[field] }}</td>
+  {% endif %}</tr>
+{% endfor %}
+</table>
+<p class="muted">Highlighted rows changed in this version.</p>
+{% endblock %}

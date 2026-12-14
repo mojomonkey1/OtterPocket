@@ -1,0 +1,13 @@
+{
+  "scanner": "internal-tls-audit",
+  "run_at": "2026-11-30T04:00:00Z",
+  "endpoints_scanned": 37,
+  "min_tls_version": "1.2",
+  "results": {
+    "tls1.3": 29,
+    "tls1.2": 8,
+    "tls1.1_or_lower": 0
+  },
+  "weak_ciphers_found": 0,
+  "note": "Sample evidence (fictional data)"
+}

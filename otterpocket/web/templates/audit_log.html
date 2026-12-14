@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "_macros.html" import when with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<p class="muted">Append-only and hash-chained: each entry's signature covers the one before it. Use <a href="{{ url_for('admin.program') }}">Verify integrity</a> to check the whole chain. </p>
+<p class="filters">{% if security_only %}<a href="{{ url_for('admin.audit_log_page') }}">Show all events</a>{% else %}<a href="{{ url_for('admin.audit_log_page', security=1) }}">Show security events only</a>{% endif %}</p>
+<table class="log"><tr><th>#</th><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Details</th><th>Hash</th></tr>
+{% for e in entries %}<tr class="{{ 'sec' if e.action.startswith('security.') or e.action.endswith('_failed') or e.action.endswith('_locked') }}">
+  <td>{{ e.seq }}</td><td>{{ when(e.at) }}</td><td>{{ e.actor_name or "—" }}</td><td>{{ e.action }}</td>
+  <td>{{ e.entity_type }}</td><td><code class="wrap">{{ e.details }}</code></td><td><code title="{{ e.entry_hash }}">{{ e.entry_hash[:10] }}…</code></td></tr>{% endfor %}
+</table>
+{% if next_before %}<p><a href="{{ url_for('admin.audit_log_page', before=next_before, security=1 if security_only else None) }}">Older entries →</a></p>{% endif %}
+{% endblock %}
