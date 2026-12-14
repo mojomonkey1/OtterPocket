@@ -48,6 +48,17 @@
   {% for x in summary.expired_exceptions %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> on <a href="{{ url_for('library.control_detail', readable_id=x.control_readable_id) }}">{{ x.control_readable_id }}</a>, expired {{ x.expires_on }}</p>{% endfor %}
 </section>
 
+{% if summary.inactive_owner_items %}
+<section class="card wide alarm">
+  <h2>Owned by deactivated users: reassign these</h2>
+  <table><tr><th>Type</th><th>Item</th><th>Former owner</th></tr>
+  {% for i in summary.inactive_owner_items %}<tr><td>{{ i.kind }}</td>
+    <td>{% if i.kind == "Control" %}<a href="{{ url_for('library.control_detail', readable_id=i.readable_id) }}">{% elif i.kind == "Risk" %}<a href="{{ url_for('risk.risk_detail', readable_id=i.readable_id) }}">{% else %}<a href="{{ url_for('risk.plan_detail', readable_id=i.readable_id) }}">{% endif %}{{ i.readable_id }}</a> {{ i.title }}</td>
+    <td>{{ i.owner }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Exceptions awaiting decision</h2>
   {% if not summary.pending_exceptions %}<p class="muted">None.</p>{% endif %}

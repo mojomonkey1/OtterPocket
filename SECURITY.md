@@ -54,6 +54,23 @@ Before the first release, a separate reviewer that hadn't seen the code tried to
 | – | Info | Owners could stretch evidence frequency to hide staleness, or set far-off due dates | Frequency is admin-only, and owners' plans are capped at 180 days |
 | – | Info | Cookies could be planted from a sibling subdomain | `__Host-` cookie names over HTTPS |
 
+### Second review and edge-case pass
+
+A second independent reviewer focused on hidden-field tampering, retired records, upload limits, key handling, information disclosure and performance. In parallel, the code was fuzzed: 480 random submissions to 22 form routes across all four roles produced no server errors. Every finding is fixed, with regression tests in `tests/test_review2_fixes.py` and `tests/test_edge_cases.py`. Each security fix was also confirmed to fail against the old code.
+
+| # | Severity | Finding | Fix |
+|---|---|---|---|
+| 1 | Medium | **Round-one fix #7 was incomplete.** After the newest audit entries were deleted, the next ordinary audit event moved the checkpoint forward and "blessed" the shortened log | The checkpoint only advances if the current one still verifies. A missing or forged checkpoint is never silently recreated. `verify_chain` also rejects gaps in entry numbers |
+| 2 | Medium | Framework and Program pages slowed sharply with library size (16.6 s at 1,000 controls and 20,000 evidence items), and any viewer could load them | Indexes on evidence and mappings. Every control's status is computed in three batched queries. Now 0.07 s at the same size |
+| 3 | Low | Unicode digits (`١٢٣٤٥٦`) in the MFA code, or a non-ASCII CSRF token, caused a 500 and skipped the lockout counter | ASCII-only code check. Tokens are compared as bytes |
+| 4 | Low | An exception could be approved on a retired control. Controls and risks could be retired twice | Retired controls only allow rejection. Retiring is one-time |
+| 5 | Low | Look-alike usernames (Cyrillic `а`, full-width letters) | Usernames are plain ASCII `a-z 0-9 . _ -` |
+| 6 | Low | Control characters and right-to-left overrides in titles and filenames ("invoice‮fdp.png") | All text fields reject control, invisible and direction-flipping characters. Windows paths are trimmed to the file name |
+| 7 | Low | One damaged evidence file crashed the export with a 500 and left no log entry | The export stops with a clear 409 and logs `evidence.integrity_failed` |
+| 8 | Info | "Today" was the UTC day, so users in Alaska or Australia hit false "past/future date" errors | One day of time-zone grace on date checks. Dates must be exactly `YYYY-MM-DD` |
+| – | Info | Two admins demoting each other at once could leave no active admin (not reproduced) | Checked inside the write transaction: there's always at least one active admin |
+| – | Info | Deactivating a user silently left their controls, risks and plans orphaned | A warning on deactivation, and a "reassign these" list in the Program view |
+
 ## Reporting a vulnerability
 
 Please open a private security advisory on the GitHub repository rather than a public issue.

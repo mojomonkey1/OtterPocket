@@ -205,6 +205,10 @@ CREATE TABLE evidence (
     supersedes_id     TEXT REFERENCES evidence(id)
 );
 
+-- Finding a control's evidence is the most common query; keep it fast.
+CREATE INDEX IF NOT EXISTS evidence_by_control ON evidence(control_id, collected_at);
+CREATE INDEX IF NOT EXISTS mappings_by_requirement ON control_mappings(requirement_id);
+
 -- A piece of evidence can be replaced only once (no forks in its history).
 CREATE UNIQUE INDEX evidence_supersedes_once ON evidence(supersedes_id) WHERE supersedes_id IS NOT NULL;
 

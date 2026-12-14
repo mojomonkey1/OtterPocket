@@ -22,7 +22,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 
 from . import audit_log, controls, ids, keys, permissions
-from .db import new_uuid, parse_day, today, transaction, utc_now_text
+from .db import TIMEZONE_GRACE, new_uuid, parse_day, today, transaction, utc_now_text
 from .errors import NotFound, PermissionDenied, ValidationError
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -127,7 +127,7 @@ def add_evidence(conn, keyring, storage_dir, actor, control_readable_id, title, 
         collected_day = parse_day((collected_on or "").strip())
     except ValueError:
         raise ValidationError("Enter the date the evidence was collected (YYYY-MM-DD).")
-    if collected_day > today():
+    if collected_day > today() + TIMEZONE_GRACE:
         raise ValidationError("The collection date can't be in the future.")
     if collected_day < today() - timedelta(days=3650):
         raise ValidationError("The collection date is more than 10 years ago.")
@@ -158,7 +158,7 @@ def add_evidence(conn, keyring, storage_dir, actor, control_readable_id, title, 
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
                 (evidence_id, readable_id, control["id"], control["current_version"], title, description,
                  source_system, source_reference, collected_day.isoformat(), utc_now_text(), actor["id"],
-                 Path(filename).name[:200], file_type, len(data), hashlib.sha256(data).hexdigest(),
+                 Path(filename.replace("\\", "/")).name[:200], file_type, len(data), hashlib.sha256(data).hexdigest(),
                  storage_name, wrapped_key, nonce, supersedes_id))
             audit_log.record(conn, keyring, actor["id"], "evidence.added", "evidence", evidence_id, {
                 "readable_id": readable_id, "control": control_readable_id,

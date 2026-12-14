@@ -25,12 +25,23 @@ MAX_DESCRIPTION = 5000
 MAX_NOTE = 1000
 
 
+# Characters that are invisible or flip text direction. They can make text
+# display differently from what's stored, e.g. "Safe <U+202E>EXE.gnp" shows as
+# "Safe png.EXE". Ordinary emoji (including ones joined with U+200D) are fine.
+INVISIBLE_OR_DIRECTIONAL = set("\u200b\u200e\u200f\u061c\u2060\ufeff"
+                               "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
 def check_text(value, label, max_length, required=True):
     value = (value or "").strip()
     if required and not value:
         raise ValidationError(f"{label} is required.")
     if len(value) > max_length:
         raise ValidationError(f"{label} must be at most {max_length} characters.")
+    for ch in value:
+        control = ord(ch) < 32 and ch not in "\t\n\r" or 0x7f <= ord(ch) <= 0x9f
+        if control or ch in INVISIBLE_OR_DIRECTIONAL:
+            raise ValidationError(f"{label} contains a hidden or control character (U+{ord(ch):04X}).")
     return value
 
 
@@ -243,7 +254,9 @@ def retire_control(conn, keyring, actor, readable_id, reason):
     control = get_control(conn, readable_id)
     reason = check_text(reason, "Reason", MAX_NOTE)
     with transaction(conn):
-        conn.execute("UPDATE controls SET retired = 1 WHERE id = ?", (control["id"],))
+        if conn.execute("UPDATE controls SET retired = 1 WHERE id = ? AND retired = 0",
+                        (control["id"],)).rowcount != 1:
+            raise ValidationError("That control is already retired.")
         audit_log.record(conn, keyring, actor["id"], "control.retired", "control", control["id"],
                          {"readable_id": readable_id, "reason": reason})
 
@@ -282,13 +295,48 @@ def exception_state(conn, control_id):
 
 
 def status(conn, control):
-    """A single label for lists and dashboards."""
-    if control["retired"]:
-        return "Retired"
+    """A single label for one control (used on detail pages)."""
     exc, _ = exception_state(conn, control["id"])
-    if exc == "active":
-        return "Exception"
     state, _ = evidence_state(conn, control)
-    if exc == "expired" and state != "current":
+    return _label(control["retired"], exc, state)
+
+
+def _label(retired, exception, evidence):
+    """The one place that turns the facts into a status label."""
+    if retired:
+        return "Retired"
+    if exception == "active":
+        return "Exception"
+    if exception == "expired" and evidence != "current":
         return "Exception expired"
-    return {"current": "Evidence current", "stale": "Evidence stale", "missing": "No evidence"}[state]
+    return {"current": "Evidence current", "stale": "Evidence stale", "missing": "No evidence"}[evidence]
+
+
+def all_statuses(conn):
+    """Status labels for EVERY control, worked out in three queries.
+
+    Pages that list many controls use this instead of calling status() once
+    per control, which used to make big libraries painfully slow.
+    Returns {control_id: label}.
+    """
+    newest = {row["control_id"]: row["newest"] for row in conn.execute(
+        "SELECT control_id, MAX(collected_at) AS newest FROM evidence "
+        "WHERE id NOT IN (SELECT evidence_id FROM evidence_retirements) "
+        "AND id NOT IN (SELECT supersedes_id FROM evidence WHERE supersedes_id IS NOT NULL) "
+        "GROUP BY control_id")}
+    latest_exception = {row["control_id"]: row["expires_on"] for row in conn.execute(
+        "SELECT control_id, MAX(expires_on) AS expires_on FROM exceptions "
+        "WHERE status = 'approved' GROUP BY control_id")}
+    labels = {}
+    for control in list_controls(conn, include_retired=True):
+        collected = newest.get(control["id"])
+        if collected is None:
+            evidence = "missing"
+        elif is_stale(collected, control["collection_frequency_days"]):
+            evidence = "stale"
+        else:
+            evidence = "current"
+        expires = latest_exception.get(control["id"])
+        exception = None if expires is None else ("active" if parse_day(expires) >= today() else "expired")
+        labels[control["id"]] = _label(control["retired"], exception, evidence)
+    return labels

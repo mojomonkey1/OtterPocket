@@ -9,7 +9,7 @@ from datetime import timedelta
 
 from . import audit_log, ids, permissions
 from .controls import MAX_DESCRIPTION, MAX_NOTE, MAX_TITLE, check_assignable_owner, check_text, get_control
-from .db import new_uuid, parse_day, today, transaction, utc_now_text
+from .db import TIMEZONE_GRACE, new_uuid, parse_day, today, transaction, utc_now_text
 from .errors import NotFound, PermissionDenied, ValidationError
 from .risks import get_risk
 
@@ -22,7 +22,7 @@ def _check_due_date(value):
         due = parse_day((value or "").strip())
     except ValueError:
         raise ValidationError("Enter a due date (YYYY-MM-DD).")
-    if due < today():
+    if due < today() - TIMEZONE_GRACE:
         raise ValidationError("The due date can't be in the past.")
     return due.isoformat()
 

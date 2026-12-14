@@ -52,8 +52,13 @@ def audit_log_page():
 def export_page():
     require(permissions.can_export)
     if request.method == "POST":
-        filename, data = export.build_export(g.db, g.keyring, current_app.config["EVIDENCE_DIR"], g.user,
-                                             request.form.get("framework", ""))
+        try:
+            filename, data = export.build_export(g.db, g.keyring, current_app.config["EVIDENCE_DIR"], g.user,
+                                                 request.form.get("framework", ""))
+        except evidence.IntegrityError as error:
+            return render_template("error.html", code=409, message=(
+                f"Export stopped: {error} The failure has been written to the audit log. "
+                "Run Verify integrity from the Program view for the full picture.")), 409
         response = Response(data, mimetype="application/zip")
         response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
@@ -76,7 +81,12 @@ def users():
             elif action == "update":
                 auth.update_user(g.db, g.keyring, g.user["id"], form.get("user_id"), form.get("role"),
                                  form.get("can_download_evidence") == "yes", form.get("active") == "yes")
-                flash("User updated.")
+                owned = reports.owned_item_count(g.db, form.get("user_id"))
+                if form.get("active") != "yes" and owned:
+                    flash(f"User deactivated. They still own {owned} controls, risks or open plans: "
+                          "reassign them from the Program view.", "error")
+                else:
+                    flash("User updated.")
             elif action == "unlock":
                 auth.unlock_user(g.db, g.keyring, g.user["id"], form.get("user_id"))
                 flash("Account unlocked.")

@@ -51,7 +51,7 @@ def test_decisions_are_final(conn, keyring, admin, request_id):
         exc.decide(conn, keyring, admin, request_id, True, "changed my mind")
 
 
-@pytest.mark.parametrize("days", [0, -5, 366])
+@pytest.mark.parametrize("days", [-1, -5, 367])
 def test_expiry_must_be_within_12_months(conn, keyring, owner, control_id, frozen_clock, days):
     with pytest.raises(ValidationError):
         exc.request_exception(conn, keyring, owner, control_id, "s", "j", "", _day(frozen_clock, days))

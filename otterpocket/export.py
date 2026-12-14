@@ -10,7 +10,7 @@ import zipfile
 from . import audit_log, controls, frameworks, permissions
 from .db import utc_now_text
 from .errors import NotFound, PermissionDenied
-from .evidence import current_for_control, read_file_for_export, safe_download_name
+from .evidence import IntegrityError, current_for_control, read_file_for_export, safe_download_name
 
 
 def _csv_safe(value):
@@ -41,15 +41,23 @@ def build_export(conn, keyring, storage_dir, actor, framework_id):
 
     control_rows, manifest_rows = [], []
     zip_buffer = io.BytesIO()
+    statuses = controls.all_statuses(conn)
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for control in controls.list_controls(conn, framework_id=framework_id):
             mapped = [m["ref"] for m in frameworks.mappings_for_control(conn, control["id"])
                       if m["framework"] == framework["name"]]
             control_rows.append([control["readable_id"], control["title"], control["owner_name"],
-                                 f"v{control['current_version']}", controls.status(conn, control),
+                                 f"v{control['current_version']}", statuses[control["id"]],
                                  "; ".join(sorted(set(mapped)))])
             for item in current_for_control(conn, control["id"]):
-                data = read_file_for_export(keyring, storage_dir, item)  # verifies the hash first
+                try:
+                    data = read_file_for_export(keyring, storage_dir, item)  # verifies the hash first
+                except IntegrityError:
+                    # Never hand an auditor a package with a bad file in it. Stop,
+                    # and record why, exactly as a failed download would be recorded.
+                    audit_log.record_now(conn, keyring, actor["id"], "evidence.integrity_failed", "evidence",
+                                         item["id"], {"readable_id": item["readable_id"], "during": "export"})
+                    raise
                 name = "evidence/" + safe_download_name(item["readable_id"], item["original_filename"],
                                                         item["file_type"])
                 archive.writestr(name, data)

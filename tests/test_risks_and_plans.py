@@ -76,7 +76,7 @@ def test_plan_becomes_overdue(conn, keyring, owner, risk_id, frozen_clock):
 
 def test_due_date_cannot_start_in_the_past(conn, keyring, owner, risk_id, frozen_clock):
     with pytest.raises(ValidationError):
-        plans.create_plan(conn, keyring, owner, "P", "D", _due(frozen_clock, -1), owner["id"],
+        plans.create_plan(conn, keyring, owner, "P", "D", _due(frozen_clock, -2), owner["id"],
                           risk_readable_id=risk_id)
 
 

@@ -40,7 +40,8 @@ def check(secret, code, unix_time, last_used_step):
     the same code being used twice (a replay).
     """
     code = (code or "").strip()
-    if len(code) != DIGITS or not code.isdigit():
+    # isascii() matters: "١٢٣٤٥٦" (Arabic-Indic digits) passes isdigit() alone.
+    if len(code) != DIGITS or not code.isascii() or not code.isdigit():
         return None
     now_step = current_step(unix_time)
     for step in range(now_step - ALLOWED_DRIFT, now_step + ALLOWED_DRIFT + 1):

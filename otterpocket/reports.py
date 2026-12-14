@@ -28,18 +28,25 @@ def my_work(conn, user):
     }
 
 
-def framework_coverage(conn, framework_id):
+def framework_coverage(conn, framework_id, statuses=None):
     """For each requirement: which controls cover it and whether evidence is current.
 
     A requirement is "covered" when at least one active control maps to it
     AND that control has current evidence or an active exception.
+    Pass `statuses` (from controls.all_statuses) when working out several
+    frameworks in one request, so it's only computed once.
     """
+    statuses = statuses if statuses is not None else controls.all_statuses(conn)
+    active = {c["id"]: c for c in controls.list_controls(conn)}
+    by_requirement = {}
+    for row in conn.execute("SELECT requirement_id, control_id FROM control_mappings ORDER BY control_id"):
+        if row["control_id"] in active:
+            by_requirement.setdefault(row["requirement_id"], []).append(active[row["control_id"]])
+
     rows = []
     for requirement in frameworks.requirements_for(conn, framework_id):
-        mapped = []
-        for row in frameworks.controls_for_requirement(conn, requirement["id"]):
-            control = controls.get_control_by_id(conn, row["id"])
-            mapped.append({"control": control, "status": controls.status(conn, control)})
+        mapped = [{"control": c, "status": statuses[c["id"]]} for c in by_requirement.get(requirement["id"], [])]
+        mapped.sort(key=lambda m: m["control"]["readable_id"])
         covered = any(m["status"] in ("Evidence current", "Exception") for m in mapped)
         rows.append({"requirement": requirement, "controls": mapped, "covered": covered})
     covered_count = sum(1 for r in rows if r["covered"])
@@ -55,17 +62,18 @@ def framework_coverage(conn, framework_id):
 
 def program_summary(conn):
     """The GRC admin / auditor overview."""
+    statuses = controls.all_statuses(conn)
     coverage = []
     for framework in frameworks.list_frameworks(conn):
         if framework["kind"] == "catalog":
             continue  # the catalog itself is huge; baselines are what get audited
-        result = framework_coverage(conn, framework["id"])
+        result = framework_coverage(conn, framework["id"], statuses)
         coverage.append({"framework": framework, **{k: result[k] for k in ("total", "covered", "mapped", "percent")}})
 
     all_controls = controls.list_controls(conn)
     status_counts = {}
     for control in all_controls:
-        label = controls.status(conn, control)
+        label = statuses[control["id"]]
         status_counts[label] = status_counts.get(label, 0) + 1
 
     # Only list an expired exception if it's still the latest word on its control.
@@ -73,6 +81,7 @@ def program_summary(conn):
                if controls.exception_state(conn, x["control_id"])[1]["id"] == x["id"]]
 
     return {
+        "inactive_owner_items": items_owned_by_inactive_users(conn),
         "coverage": coverage,
         "status_counts": status_counts,
         "control_count": len(all_controls),
@@ -84,3 +93,34 @@ def program_summary(conn):
 
 def evidence_counts(conn, control_id):
     return len(current_for_control(conn, control_id))
+
+
+def items_owned_by_inactive_users(conn):
+    """Controls, risks and open plans whose owner has been deactivated.
+    Deactivating someone doesn't move their work, so GRC needs to see what to reassign."""
+    rows = []
+    for control in controls.list_controls(conn):
+        if not _is_active(conn, control["owner_id"]):
+            rows.append({"kind": "Control", "readable_id": control["readable_id"], "title": control["title"],
+                         "owner": control["owner_name"]})
+    for risk in risks.list_risks(conn):
+        if not _is_active(conn, risk["owner_id"]):
+            rows.append({"kind": "Risk", "readable_id": risk["readable_id"], "title": risk["title"],
+                         "owner": risk["owner_name"]})
+    for plan in plans.list_plans(conn, open_only=True):
+        if not _is_active(conn, plan["owner_id"]):
+            rows.append({"kind": "Plan", "readable_id": plan["readable_id"], "title": plan["title"],
+                         "owner": plan["owner_name"]})
+    return rows
+
+
+def _is_active(conn, user_id):
+    row = conn.execute("SELECT active FROM users WHERE id = ?", (user_id,)).fetchone()
+    return bool(row and row["active"])
+
+
+def owned_item_count(conn, user_id):
+    """How many active controls, risks and open plans someone owns."""
+    return (len(controls.list_controls(conn, owner_id=user_id))
+            + len(risks.list_risks(conn, owner_id=user_id))
+            + len(plans.list_plans(conn, owner_id=user_id, open_only=True)))

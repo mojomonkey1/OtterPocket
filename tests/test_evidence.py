@@ -81,7 +81,7 @@ def test_personal_data_attestation_is_required(upload):
 def test_collection_date_cannot_be_in_the_future(upload, frozen_clock):
     from datetime import timedelta
     with pytest.raises(ValidationError):
-        upload(collected=(frozen_clock.now.date() + timedelta(days=1)).isoformat())
+        upload(collected=(frozen_clock.now.date() + timedelta(days=2)).isoformat())
     with pytest.raises(ValidationError):
         upload(collected="yesterday")
 

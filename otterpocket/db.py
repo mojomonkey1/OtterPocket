@@ -8,7 +8,8 @@ what keeps SQL injection out (OWASP A03).
 import logging
 import sqlite3
 import uuid
-from datetime import datetime, timezone, date
+import re
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 SCHEMA_FILE = Path(__file__).parent / "schema.sql"
@@ -35,6 +36,12 @@ def connect(database_path, after_commit=None):
 
 def create_schema(conn):
     conn.executescript(SCHEMA_FILE.read_text())
+
+
+def upgrade_schema(conn):
+    """Small, safe additions for databases created by an older version."""
+    conn.execute("CREATE INDEX IF NOT EXISTS evidence_by_control ON evidence(control_id, collected_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS mappings_by_requirement ON control_mappings(requirement_id)")
 
 
 def schema_exists(conn):
@@ -108,6 +115,15 @@ def parse_utc(text):
     return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
+# Stored times are UTC, but people pick dates in their own time zone. Anywhere
+# from UTC-12 to UTC+14, "today" is at most one day away from UTC's today, so
+# "not in the past/future" checks allow one day of grace.
+TIMEZONE_GRACE = timedelta(days=1)
+
+
 def parse_day(text):
-    """Parse YYYY-MM-DD. Raises ValueError for anything else."""
+    """Parse exactly YYYY-MM-DD. Raises ValueError for anything else
+    (Python would otherwise also accept forms like 20261201 or 2026-W49-1)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text or ""):
+        raise ValueError("expected YYYY-MM-DD")
     return date.fromisoformat(text)
