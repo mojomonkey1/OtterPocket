@@ -33,6 +33,27 @@ pip install -r requirements.txt
 python run.py
 ```
 
+### Installing on an Intel Mac
+
+From version 49.0, `cryptography` publishes ready-made macOS builds for Apple Silicon only. On an Intel (x86_64) Mac, pip tries to compile it from source and fails with **"Failed to find OpenSSL development headers"**. There are two ways round it.
+
+**Option 1: build the pinned version yourself (fully patched).** With [Homebrew](https://brew.sh), this takes a few minutes:
+
+```bash
+brew install rust openssl@3
+OPENSSL_DIR="$(brew --prefix openssl@3)" python3 -m pip install -r requirements.txt
+```
+
+**Option 2: use cryptography 48.0.1 for local use only.** It's the last version with an Intel Mac build:
+
+```bash
+python3 -m pip install flask==3.1.3 cryptography==48.0.1 pytest==9.1.1
+```
+
+48.0.1 has three known vulnerabilities (PYSEC-2026-3552, -3553 and -3554). They affect PKCS#7 decryption and X.509 certificate-chain verification, which OtterPocket never uses: it only uses AES-GCM, HKDF and SHA-256 from `cryptography`. Treat this as a documented exception for running locally, not for a deployment. If you use it, `test_A06_dependencies_are_pinned_and_installed_versions_match` will fail, because the installed version no longer matches `requirements.txt`. That failure is expected.
+
+The repository stays pinned to the patched version, and CI's `pip-audit` step fails the build if a pinned dependency has known vulnerabilities.
+
 Open <http://127.0.0.1:5000>. The first run loads **Otterly Secure Inc.**, a fictional company with 13 months of history. That includes stale evidence, an overdue plan, an expired exception, one waiting for approval, and a control that's been edited since its evidence was uploaded.
 
 | Username | Who | Role |
