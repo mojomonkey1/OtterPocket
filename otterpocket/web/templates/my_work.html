@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% from "_macros.html" import badge, day, empty with context %}
+{% block title %}My work{% endblock %}
+{% block content %}
+<h1>Hi {{ current_user.display_name.split(' ')[0] }} 👋</h1>
+<p class="muted">Everything assigned to you that needs attention.</p>
+
+<div class="grid">
+<section class="card">
+  <h2>My plans</h2>
+  {{ empty(work.plans, "No open plans. Nice.") }}
+  {% if work.plans %}<table><tr><th>Plan</th><th>Due</th><th>Status</th></tr>
+  {% for p in work.plans %}<tr class="{{ 'overdue' if p.overdue }}">
+    <td><a href="{{ url_for('risk.plan_detail', readable_id=p.readable_id) }}">{{ p.readable_id }}</a> {{ p.title }}</td>
+    <td>{{ p.due_date }}{% if p.overdue %} <span class="badge bad">Overdue</span>{% endif %}</td>
+    <td>{{ p.status.replace('_', ' ') }}</td></tr>{% endfor %}
+  </table>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Evidence needed</h2>
+  {{ empty(work.needs_evidence, "All your controls have current evidence.") }}
+  {% if work.needs_evidence %}<table><tr><th>Control</th><th>State</th><th>Newest</th></tr>
+  {% for item in work.needs_evidence %}<tr>
+    <td><a href="{{ url_for('library.control_detail', readable_id=item.control.readable_id) }}">{{ item.control.readable_id }}</a> {{ item.control.title }}</td>
+    <td>{{ badge("Evidence stale" if item.state == "stale" else "No evidence") }}</td>
+    <td>{{ day(item.newest.collected_at) if item.newest else "—" }}</td></tr>{% endfor %}
+  </table>{% endif %}
+</section>
+
+<section class="card">
+  <h2>My risks</h2>
+  {{ empty(work.risks, "No risks assigned to you.") }}
+  {% if work.risks %}<table><tr><th>Risk</th><th>Score</th></tr>
+  {% for r in work.risks %}<tr><td><a href="{{ url_for('risk.risk_detail', readable_id=r.readable_id) }}">{{ r.readable_id }}</a> {{ r.title }}</td><td>{{ r.score }}</td></tr>{% endfor %}
+  </table>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Exceptions</h2>
+  <h3>Expiring within 30 days</h3>
+  {{ empty(work.expiring_exceptions, "None.") }}
+  {% for x in work.expiring_exceptions %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> on {{ x.control_readable_id }}, expires {{ x.expires_on }}</p>{% endfor %}
+  <h3>Waiting for approval</h3>
+  {{ empty(work.pending_requests, "None.") }}
+  {% for x in work.pending_requests %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> on {{ x.control_readable_id }}</p>{% endfor %}
+</section>
+
+<section class="card wide">
+  <h2>My controls</h2>
+  {{ empty(work.controls, "No controls assigned to you.") }}
+  {% if work.controls %}<ul class="plain">{% for c in work.controls %}<li><a href="{{ url_for('library.control_detail', readable_id=c.readable_id) }}">{{ c.readable_id }}</a> {{ c.title }}</li>{% endfor %}</ul>{% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "_macros.html" import badge with context %}
+{% block title %}{{ framework.name }}{% endblock %}
+{% block content %}
+<h1>{{ framework.name }}</h1>
+<p class="meta">{{ coverage.covered }} of {{ coverage.total }} requirements covered ({{ coverage.percent }}%) · {{ coverage.mapped }} mapped to at least one control</p>
+<table><tr><th>Requirement</th><th>Title</th><th>Controls</th><th></th></tr>
+{% for row in coverage.rows %}<tr>
+  <td><strong>{{ row.requirement.ref }}</strong></td><td>{{ row.requirement.title }}</td>
+  <td>{% for m in row.controls %}<a href="{{ url_for('library.control_detail', readable_id=m.control.readable_id) }}">{{ m.control.readable_id }}</a> {{ badge(m.status) }}<br>{% else %}<span class="muted">Not mapped</span>{% endfor %}</td>
+  <td>{{ "✅" if row.covered else "⚠️" }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

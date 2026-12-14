@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "_macros.html" import badge with context %}
+{% block title %}Controls{% endblock %}
+{% block content %}
+<div class="heading-row"><h1>Controls</h1>
+{% if can.can_manage_library(current_user) %}<a class="button" href="{{ url_for('library.control_new') }}">New control</a>{% endif %}</div>
+<form method="get" class="filters">
+  <label>Framework <select name="framework"><option value="">Any</option>
+    {% for f in frameworks %}<option value="{{ f.id }}" {{ 'selected' if f.id == framework_id }}>{{ f.name }}</option>{% endfor %}</select></label>
+  <label>Scope <select name="scope"><option value="">Any</option>
+    <option value="org" {{ 'selected' if scope == 'org' }}>Organization-wide</option>
+    <option value="asset" {{ 'selected' if scope == 'asset' }}>Tool / app / product</option></select></label>
+  <label class="check"><input type="checkbox" name="retired" value="1" {{ 'checked' if include_retired }}> Show retired</label>
+  <button>Filter</button>
+</form>
+<table>
+<tr><th>ID</th><th>Title</th><th>Scope</th><th>Owner</th><th>Version</th><th>Status</th></tr>
+{% for item in items %}{% set c = item.control %}<tr>
+  <td><a href="{{ url_for('library.control_detail', readable_id=c.readable_id) }}">{{ c.readable_id }}</a></td>
+  <td>{{ c.title }}</td>
+  <td>{{ "Organization" if c.scope == "org" else c.asset_name }}</td>
+  <td>{{ c.owner_name }}</td><td>v{{ c.current_version }}</td><td>{{ badge(item.status) }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No controls match.</td></tr>{% endfor %}
+</table>
+{% endblock %}

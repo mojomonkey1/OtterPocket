@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}New plan{% endblock %}
+{% block content %}
+<h1>New plan for {{ parent.readable_id }}</h1>
+<p class="muted">{{ parent.title }}</p>
+{{ error_box(error) }}
+<form method="post" class="card">{{ csrf() }}
+  <input type="hidden" name="risk" value="{{ risk_id or '' }}"><input type="hidden" name="control" value="{{ control_id or '' }}">
+  <label>Title <input name="title" required maxlength="200" value="{{ form.get('title', '') }}"></label>
+  <label>What will be done <textarea name="description" required maxlength="5000" rows="4">{{ form.get('description', '') }}</textarea></label>
+  <label>Due date <input type="date" name="due_date" required value="{{ form.get('due_date', '') }}"></label>
+  {% if can.can_manage_library(current_user) %}
+  <label>Owner <select name="owner_id" required>{% for u in owners %}<option value="{{ u.id }}" {{ 'selected' if form.get('owner_id', parent.owner_id) == u.id }}>{{ u.display_name }}</option>{% endfor %}</select></label>
+  {% else %}<p class="muted">You'll be the owner of this plan.</p>{% endif %}
+  <button>Create plan</button>
+</form>
+{% endblock %}

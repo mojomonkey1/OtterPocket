@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Request exception{% endblock %}
+{% block content %}
+<h1>Request an exception for <a href="{{ url_for('library.control_detail', readable_id=control.readable_id) }}">{{ control.readable_id }}</a></h1>
+<p class="muted">{{ control.title }}</p>
+{{ error_box(error) }}
+<form method="post" class="card">{{ csrf() }}
+  <label>Scope (what exactly is excepted?) <input name="scope_note" required maxlength="1000" value="{{ form.get('scope_note', '') }}"></label>
+  <label>Justification (why can't the control be met?) <textarea name="justification" required maxlength="5000" rows="4">{{ form.get('justification', '') }}</textarea></label>
+  <label>Compensating controls (optional) <textarea name="compensating_controls" maxlength="5000" rows="3">{{ form.get('compensating_controls', '') }}</textarea></label>
+  <label>Expires on (at most 12 months from today) <input type="date" name="expires_on" required value="{{ form.get('expires_on', '') }}"></label>
+  <button>Request exception</button>
+</form>
+{% endblock %}

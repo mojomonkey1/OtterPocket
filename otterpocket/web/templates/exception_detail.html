@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box, when with context %}
+{% block title %}{{ exception.readable_id }}{% endblock %}
+{% block content %}
+<h1><span class="id">{{ exception.readable_id }}</span> Exception for <a href="{{ url_for('library.control_detail', readable_id=exception.control_readable_id) }}">{{ exception.control_readable_id }}</a></h1>
+<section class="card"><table class="kv">
+  <tr><th>Status</th><td>{{ exception.status|capitalize }}{% if exception.expired %} · <span class="badge bad">Expired</span>{% endif %}</td></tr>
+  <tr><th>Scope</th><td>{{ exception.scope_note }}</td></tr>
+  <tr><th>Justification</th><td class="pre">{{ exception.justification }}</td></tr>
+  <tr><th>Compensating controls</th><td class="pre">{{ exception.compensating_controls or "—" }}</td></tr>
+  <tr><th>Expires</th><td>{{ exception.expires_on }}</td></tr>
+  <tr><th>Requested</th><td>{{ when(exception.requested_at) }} by {{ exception.requested_by_name }}</td></tr>
+  {% if exception.decided_by %}<tr><th>Decided</th><td>{{ when(exception.decided_at) }} by {{ exception.decided_by_name }}: “{{ exception.decision_note }}”</td></tr>{% endif %}
+</table></section>
+{{ error_box(error) }}
+{% if exception.status == "requested" %}
+  {% if can.can_decide_exception(current_user, exception.requested_by) %}
+  <form method="post" class="card">{{ csrf() }}<h2>Decision</h2>
+    <label>Note <input name="note" required maxlength="1000"></label>
+    <button name="decision" value="approve">Approve</button>
+    <button name="decision" value="reject" class="danger">Reject</button></form>
+  {% elif current_user.id == exception.requested_by %}
+  <p class="muted">A GRC admin other than you needs to decide on this request (separation of duties).</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+{{ error_box(error) }}
+<table><tr><th>User</th><th>Role · download grant · active</th><th>MFA</th><th>Status</th><th>Actions</th></tr>
+{% for u in users %}<tr class="{{ 'muted-row' if not u.active }}">
+  <td>{{ u.display_name }}<br><code>{{ u.username }}</code></td>
+  <td><form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="{{ u.id }}">
+    <select name="role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ r }}</option>{% endfor %}</select>
+    <label class="check"><input type="checkbox" name="can_download_evidence" value="yes" {{ 'checked' if u.can_download_evidence }}> download</label>
+    <label class="check"><input type="checkbox" name="active" value="yes" {{ 'checked' if u.active }}> active</label>
+    <button class="link">Save</button></form></td>
+  <td>{{ "✅" if u.totp_enrolled else "Not set up" }}</td>
+  <td>{% if u.locked_until %}Locked until {{ u.locked_until[11:16] }} UTC{% else %}OK{% endif %}</td>
+  <td>{% for action, label in [("unlock", "Unlock"), ("reset_mfa", "Reset MFA"), ("revoke", "Sign out everywhere")] %}
+    <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="link">{{ label }}</button></form>{% endfor %}</td></tr>
+{% endfor %}
+</table>
+<h2>Add a user</h2>
+<form method="post" class="card">{{ csrf() }}<input type="hidden" name="action" value="create">
+  <div class="row">
+  <label>Username <input name="username" required maxlength="40"></label>
+  <label>Display name <input name="display_name" required maxlength="80"></label>
+  <label>Role <select name="role">{% for r in roles %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></label>
+  </div>
+  <label>Temporary password (12+ characters; share it securely) <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+  <button>Add user</button>
+</form>
+{% endblock %}

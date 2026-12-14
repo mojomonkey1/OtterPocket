@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, badge, day, when with context %}
+{% set can_edit = can.can_edit_control(current_user, control.owner_id) and not control.retired %}
+{% block title %}{{ control.readable_id }}{% endblock %}
+{% block content %}
+<div class="heading-row">
+  <h1><span class="id">{{ control.readable_id }}</span> {{ control.title }}</h1>
+  <div>{{ badge(status) }}</div>
+</div>
+<p class="meta">
+  {{ "Organizational control (baseline for the whole company)" if control.scope == "org" else "Specific to " ~ control.asset_name ~ " (" ~ control.asset_code ~ ")" }}
+  · Owner <strong>{{ control.owner_name }}</strong>
+  · Version v{{ control.current_version }} (updated {{ when(control.updated_at) }})
+  · Evidence needed: {{ frequencies[control.collection_frequency_days] }}
+</p>
+{% if exception_state == "active" %}<p class="flash">Covered by exception <a href="{{ url_for('risk.exception_detail', readable_id=exception_row.readable_id) }}">{{ exception_row.readable_id }}</a> until {{ exception_row.expires_on }}.</p>{% endif %}
+{% if exception_state == "expired" %}<p class="flash error">Exception <a href="{{ url_for('risk.exception_detail', readable_id=exception_row.readable_id) }}">{{ exception_row.readable_id }}</a> expired on {{ exception_row.expires_on }}.</p>{% endif %}
+
+<div class="actions">
+  {% if can_edit %}
+    <a class="button" href="{{ url_for('library.evidence_new', readable_id=control.readable_id) }}">Upload evidence</a>
+    <a class="button secondary" href="{{ url_for('library.control_edit', readable_id=control.readable_id) }}">Edit</a>
+    <a class="button secondary" href="{{ url_for('risk.exception_new', readable_id=control.readable_id) }}">Request exception</a>
+  {% endif %}
+  {% if can.can_create_plan(current_user, control.owner_id) and not control.retired %}
+    <a class="button secondary" href="{{ url_for('risk.plan_new', control=control.readable_id) }}">Add plan</a>
+  {% endif %}
+</div>
+
+<section class="card"><h2>Description</h2><p class="pre">{{ control.description }}</p></section>
+
+<section class="card">
+  <h2>Evidence</h2>
+  <table>
+  <tr><th>ID</th><th>Title</th><th>Source of truth</th><th>Collected</th><th>For version</th><th>State</th></tr>
+  {% for e in evidence_rows %}<tr class="{{ 'muted-row' if e.retired or e.superseded_by }}">
+    <td><a href="{{ url_for('library.evidence_detail', readable_id=e.readable_id) }}">{{ e.readable_id }}</a></td>
+    <td>{{ e.title }}</td><td>{{ e.source_system }}</td><td>{{ day(e.collected_at) }}</td>
+    <td>v{{ e.control_version }}{% if e.control_version != control.current_version %} <span class="muted">(control now v{{ control.current_version }})</span>{% endif %}</td>
+    <td>{% if e.retired %}{{ badge("Retired") }}{% elif e.superseded_by %}Replaced by {{ e.superseded_by }}{% elif e.id in stale_ids %}{{ badge("Evidence stale") }}{% else %}{{ badge("Evidence current") }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No evidence yet.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<div class="grid">
+<section class="card">
+  <h2>Framework mappings</h2>
+  {% for m in mappings %}<p><strong>{{ m.framework }}</strong> {{ m.ref }} <span class="muted">{{ m.title }} · {{ m.how }}</span></p>
+  {% else %}<p class="muted">Not mapped to any framework.</p>{% endfor %}
+</section>
+<section class="card">
+  <h2>Mitigates risks</h2>
+  {% for r in risks %}<p><a href="{{ url_for('risk.risk_detail', readable_id=r.readable_id) }}">{{ r.readable_id }}</a> {{ r.title }}</p>
+  {% else %}<p class="muted">Not linked to a risk.</p>{% endfor %}
+  <h2>Plans</h2>
+  {% for p in plans %}<p class="{{ 'overdue' if p.overdue }}"><a href="{{ url_for('risk.plan_detail', readable_id=p.readable_id) }}">{{ p.readable_id }}</a> {{ p.title }} · due {{ p.due_date }} · {{ p.status.replace('_', ' ') }}</p>
+  {% else %}<p class="muted">No plans.</p>{% endfor %}
+  <h2>Exceptions</h2>
+  {% for x in exceptions %}<p><a href="{{ url_for('risk.exception_detail', readable_id=x.readable_id) }}">{{ x.readable_id }}</a> {{ x.status }}{% if x.expired %} (expired){% endif %} · until {{ x.expires_on }}</p>
+  {% else %}<p class="muted">No exceptions.</p>{% endfor %}
+</section>
+</div>
+
+<section class="card">
+  <h2>Version history</h2>
+  <table><tr><th>Version</th><th>Changed</th><th>By</th><th>Note</th></tr>
+  {% for v in versions %}<tr><td><a href="{{ url_for('library.control_version', readable_id=control.readable_id, version=v.version) }}">v{{ v.version }}</a></td>
+    <td>{{ when(v.changed_at) }}</td><td>{{ v.changed_by_name }}</td><td>{{ v.change_note }}</td></tr>{% endfor %}
+  </table>
+</section>
+
+{% if can.can_manage_library(current_user) and not control.retired %}
+<details class="card danger"><summary>Retire this control</summary>
+  <form method="post" action="{{ url_for('library.control_retire', readable_id=control.readable_id) }}">{{ csrf() }}
+    <label>Reason <input name="reason" required maxlength="1000"></label>
+    <button class="danger">Retire (kept in history, never deleted)</button></form>
+</details>{% endif %}
+{% endblock %}

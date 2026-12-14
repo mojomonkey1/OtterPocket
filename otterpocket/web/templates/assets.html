@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Assets{% endblock %}
+{% block content %}
+<h1>Assets</h1>
+<p class="muted">Tools, apps and products that controls can be specific to. The code appears in control IDs, e.g. CTL-APP-OKTA-0001.</p>
+<table><tr><th>Code</th><th>Name</th><th>Description</th></tr>
+{% for a in assets %}<tr><td><code>{{ a.code }}</code></td><td><a href="{{ url_for('library.control_list', scope='asset') }}">{{ a.name }}</a></td><td>{{ a.description }}</td></tr>{% endfor %}
+</table>
+{% if can.can_manage_library(current_user) %}
+<h2>Add an asset</h2>
+{{ error_box(error) }}
+<form method="post" class="card">{{ csrf() }}
+  <label>Code (2-10 capital letters or digits) <input name="code" required maxlength="10" pattern="[A-Z0-9]{2,10}"></label>
+  <label>Name <input name="name" required maxlength="120"></label>
+  <label>Description <input name="description" maxlength="1000"></label>
+  <button>Add asset</button>
+</form>{% endif %}
+{% endblock %}

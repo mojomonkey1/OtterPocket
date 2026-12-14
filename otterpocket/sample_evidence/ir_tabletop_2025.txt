@@ -1,0 +1,4 @@
+Incident response tabletop exercise (SAMPLE, fictional)
+Date: 2025-10-09   Scenario: ransomware in the build pipeline
+Participants: Security, Platform, Legal, Comms (names redacted)
+Findings: 3. Action items tracked in PLN records.

@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Sign in</h1>
+  <p class="muted">Your compliance evidence, safe in the otter's pocket.</p>
+  {{ error_box(error) }}
+  <form method="post" autocomplete="on">
+    {{ csrf() }}
+    <label>Username <input name="username" required maxlength="40" autocomplete="username"></label>
+    <label>Password <input name="password" type="password" required maxlength="256" autocomplete="current-password"></label>
+    <button>Continue</button>
+  </form>
+</div>
+{% endblock %}

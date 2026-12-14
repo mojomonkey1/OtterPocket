@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Verify{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Enter your code</h1>
+  <p>Open your authenticator app and enter the 6-digit code for OtterPocket.</p>
+  {{ error_box(error) }}
+  <form method="post">
+    {{ csrf() }}
+    <label>Code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus></label>
+    <button>Verify</button>
+  </form>
+</div>
+{% endblock %}

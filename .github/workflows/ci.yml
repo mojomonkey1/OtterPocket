@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses SHA-256 commit IDs, which actions/checkout doesn't
+      # support yet, so we check out with plain git instead.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}"
+          git fetch --depth 1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: pip install -r requirements.txt pip-audit bandit
+      - name: Tests (including OWASP Top 10 suite)
+        run: python -m pytest
+      - name: Known-vulnerability scan of dependencies (OWASP A06)
+        run: pip-audit -r requirements.txt
+      - name: Static security analysis
+        run: bandit -r otterpocket -ll

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}OtterPocket{% endblock %} · OtterPocket</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('library.my_work') }}"><span class="otter" aria-hidden="true">🦦</span> OtterPocket</a>
+  {% if current_user %}
+  <nav>
+    <a href="{{ url_for('library.my_work') }}">My work</a>
+    <a href="{{ url_for('library.control_list') }}">Controls</a>
+    <a href="{{ url_for('risk.risk_list') }}">Risks</a>
+    <a href="{{ url_for('risk.plan_list') }}">Plans</a>
+    <a href="{{ url_for('risk.exception_list') }}">Exceptions</a>
+    <a href="{{ url_for('library.framework_list') }}">Frameworks</a>
+    <a href="{{ url_for('library.asset_list') }}">Assets</a>
+    {% if can.can_view_program(current_user) %}<a href="{{ url_for('admin.program') }}">Program</a>{% endif %}
+    {% if can.can_view_audit_log(current_user) %}<a href="{{ url_for('admin.audit_log_page') }}">Audit log</a>{% endif %}
+    {% if can.can_export(current_user) %}<a href="{{ url_for('admin.export_page') }}">Export</a>{% endif %}
+    {% if can.can_manage_library(current_user) %}<a href="{{ url_for('admin.users') }}">Users</a>{% endif %}
+  </nav>
+  <div class="who">
+    {{ current_user.display_name }} <span class="role">{{ current_user.role }}</span>
+    <a href="{{ url_for('auth.change_password') }}">Password</a>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="link">Sign out</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <p class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</p>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>Security is serious. It doesn't have to be boring. 🦦</footer>
+</body>
+</html>

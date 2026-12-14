@@ -1,0 +1,4 @@
+ticket,summary,risk,approved_by,peer_reviewed,deployed_on
+CHG-2201,Rotate load balancer certs,low,CAB,yes,2026-11-04
+CHG-2207,Upgrade database minor version,medium,CAB,yes,2026-11-12
+CHG-2215,Emergency patch for OpenSSL advisory,high,On-call lead (emergency),yes,2026-11-18

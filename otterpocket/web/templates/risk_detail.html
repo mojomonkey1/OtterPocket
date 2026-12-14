@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, badge with context %}
+{% set admin = can.can_manage_library(current_user) %}
+{% block title %}{{ risk.readable_id }}{% endblock %}
+{% block content %}
+<div class="heading-row"><h1><span class="id">{{ risk.readable_id }}</span> {{ risk.title }}</h1>
+<span class="score s{{ 'high' if risk.score >= 15 else ('med' if risk.score >= 8 else 'low') }}">Score {{ risk.score }}</span></div>
+<p class="meta">Owner <strong>{{ risk.owner_name }}</strong> · likelihood {{ risk.likelihood }} × impact {{ risk.impact }}{% if risk.retired %} · <span class="badge muted">Retired</span>{% endif %}</p>
+<div class="actions">
+  {% if can.can_edit_risk(current_user, risk.owner_id) and not risk.retired %}<a class="button secondary" href="{{ url_for('risk.risk_edit', readable_id=risk.readable_id) }}">Edit</a>{% endif %}
+  {% if can.can_create_plan(current_user, risk.owner_id) and not risk.retired %}<a class="button secondary" href="{{ url_for('risk.plan_new', risk=risk.readable_id) }}">Add mitigation plan</a>{% endif %}
+</div>
+<section class="card"><h2>Description</h2><p class="pre">{{ risk.description }}</p></section>
+
+<section class="card"><h2>Mitigating controls</h2>
+<table><tr><th>Control</th><th>Status</th><th></th></tr>
+{% for item in linked %}<tr><td><a href="{{ url_for('library.control_detail', readable_id=item.control.readable_id) }}">{{ item.control.readable_id }}</a> {{ item.control.title }}</td>
+  <td>{{ badge(item.status) }}</td>
+  <td>{% if admin %}<form method="post" action="{{ url_for('risk.risk_link', readable_id=risk.readable_id) }}" class="inline">{{ csrf() }}
+    <input type="hidden" name="control" value="{{ item.control.readable_id }}"><input type="hidden" name="action" value="unlink"><button class="link">Unlink</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="3" class="muted">No controls linked yet.</td></tr>{% endfor %}
+</table>
+{% if admin and linkable %}
+<form method="post" action="{{ url_for('risk.risk_link', readable_id=risk.readable_id) }}" class="filters">{{ csrf() }}
+  <select name="control">{% for c in linkable %}<option value="{{ c.readable_id }}">{{ c.readable_id }}: {{ c.title }}</option>{% endfor %}</select>
+  <button>Link control</button></form>{% endif %}
+</section>
+
+<section class="card"><h2>Mitigation plans</h2>
+<table><tr><th>Plan</th><th>Owner</th><th>Due</th><th>Status</th></tr>
+{% for p in plans %}<tr class="{{ 'overdue' if p.overdue }}"><td><a href="{{ url_for('risk.plan_detail', readable_id=p.readable_id) }}">{{ p.readable_id }}</a> {{ p.title }}</td>
+  <td>{{ p.owner_name }}</td><td>{{ p.due_date }}{% if p.overdue %} <span class="badge bad">Overdue</span>{% endif %}</td><td>{{ p.status.replace('_', ' ') }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No plans.</td></tr>{% endfor %}
+</table></section>
+
+{% if admin and not risk.retired %}
+<details class="card danger"><summary>Retire this risk</summary>
+  <form method="post" action="{{ url_for('risk.risk_retire', readable_id=risk.readable_id) }}">{{ csrf() }}
+  <label>Reason <input name="reason" required maxlength="1000"></label><button class="danger">Retire</button></form></details>{% endif %}
+{% endblock %}

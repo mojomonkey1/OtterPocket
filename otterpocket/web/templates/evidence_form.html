@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% from "_macros.html" import csrf, error_box with context %}
+{% block title %}Upload evidence{% endblock %}
+{% block content %}
+<h1>Upload evidence for <a href="{{ url_for('library.control_detail', readable_id=control.readable_id) }}">{{ control.readable_id }}</a></h1>
+<p class="muted">{{ control.title }} · this evidence will be recorded against v{{ control.current_version }} of the control.</p>
+{{ error_box(error) }}
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ csrf() }}
+  <label>Title <input name="title" required maxlength="200" value="{{ form.get('title', '') }}"></label>
+  <label>Description <textarea name="description" maxlength="5000" rows="3">{{ form.get('description', '') }}</textarea></label>
+  <fieldset><legend>Source of truth</legend>
+    <label>Source system (where this came from) <input name="source_system" required maxlength="200" placeholder="e.g. Okta Admin Console, AWS CloudTrail" value="{{ form.get('source_system', '') }}"></label>
+    <label>Link or query (optional) <input name="source_reference" maxlength="2000" value="{{ form.get('source_reference', '') }}"></label>
+    <label>Date collected <input type="date" name="collected_on" required value="{{ form.get('collected_on', '') }}"></label>
+    <p class="muted">Uploaded-at and uploaded-by are recorded automatically.</p>
+  </fieldset>
+  <label>File (PNG, JPG, PDF, TXT, CSV, JSON or LOG, up to 25 MB) <input type="file" name="file" required accept=".png,.jpg,.jpeg,.pdf,.txt,.csv,.json,.log"></label>
+  {% if replaceable %}
+  <label>This replaces (optional)
+    <select name="supersedes"><option value="">Nothing, it's additional evidence</option>
+      {% for e in replaceable %}<option value="{{ e.readable_id }}" {{ 'selected' if form.get('supersedes') == e.readable_id }}>{{ e.readable_id }}: {{ e.title }}</option>{% endfor %}
+    </select></label>
+  {% endif %}
+  <label class="check attest"><input type="checkbox" name="pii_attested" value="yes" required>
+    I've reviewed this file for personal data and secrets (passwords, keys, tokens) and redacted anything that isn't needed as evidence.</label>
+  <button>Upload</button>
+</form>
+{% endblock %}

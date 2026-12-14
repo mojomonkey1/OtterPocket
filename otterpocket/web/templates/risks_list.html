@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Risks{% endblock %}
+{% block content %}
+<div class="heading-row"><h1>Risks</h1>
+{% if can.can_manage_library(current_user) %}<a class="button" href="{{ url_for('risk.risk_new') }}">New risk</a>{% endif %}</div>
+<form method="get" class="filters"><label class="check"><input type="checkbox" name="retired" value="1" {{ 'checked' if include_retired }}> Show retired</label><button>Filter</button></form>
+<table><tr><th>ID</th><th>Risk</th><th>Owner</th><th>Likelihood</th><th>Impact</th><th>Score</th></tr>
+{% for r in risks %}<tr class="{{ 'muted-row' if r.retired }}">
+  <td><a href="{{ url_for('risk.risk_detail', readable_id=r.readable_id) }}">{{ r.readable_id }}</a></td><td>{{ r.title }}</td>
+  <td>{{ r.owner_name }}</td><td>{{ r.likelihood }}</td><td>{{ r.impact }}</td>
+  <td><span class="score s{{ 'high' if r.score >= 15 else ('med' if r.score >= 8 else 'low') }}">{{ r.score }}</span></td></tr>
+{% else %}<tr><td colspan="6" class="muted">No risks.</td></tr>{% endfor %}
+</table>
+{% endblock %}
